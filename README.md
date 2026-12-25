@@ -1,4 +1,4 @@
-# Monte Karlo procena verovatnoća na tržištima predviđanja
+# Monte Karlo procena verovatnoća na platformi Polymarket
 
 Projekat iz predmeta Računarski sistemi visokih performansi (FTN, 2026/27).
 
