@@ -53,9 +53,11 @@ int ucitaj(const char *putanja, Dogadjaj **dogadjaji);
 uint64_t seme_dogadjaja(uint64_t seme, int redni_broj);
 
 /* Simulira putanje [prva, kraj) i dodaje broj ispunjenih ishoda u pogoci[]. */
-void simuliraj(const Parametri *p, uint64_t seme, long prva, long kraj, long pogoci[]);
+typedef void (*Simulacija)(const Parametri *p, uint64_t seme, long prva, long kraj,
+                           long pogoci[]);
 
-void ispisi(const Dogadjaj *d, const long pogoci[], long putanja);
-double sada(void);
+void simuliraj(const Parametri *p, uint64_t seme, long prva, long kraj, long pogoci[]);
+void simuliraj_simd(const Parametri *p, uint64_t seme, long prva, long kraj, long pogoci[]);
+void simuliraj_ilp(const Parametri *p, uint64_t seme, long prva, long kraj, long pogoci[]);
 
 #endif

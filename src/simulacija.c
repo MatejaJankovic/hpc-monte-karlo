@@ -21,9 +21,9 @@ void simuliraj(const Parametri *p, uint64_t seme, long prva, long kraj, long pog
             float s, c;
             brzi_sincos(u2, &s, &c);
 
-            x = x + (p->pomak + p->vol * (r * c));
+            x = x + fmaf(p->vol, r * c, p->pomak);
             if (u3 < p->p_skok)
-                x = x + (p->skok_sr + p->skok_st * (r * s));
+                x = x + fmaf(p->skok_st, r * s, p->skok_sr);
 
             if (x > najvise)
                 najvise = x;

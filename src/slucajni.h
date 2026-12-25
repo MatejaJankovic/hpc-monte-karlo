@@ -4,7 +4,8 @@
  * broja putanje. Zato rezultat ne zavisi od broja niti, procesa ni SIMD staza.
  *
  * Logaritam, sinus i kosinus su racunati polinomima (koeficijenti iz biblioteke
- * Cephes), da bi skalarna i vektorska verzija davale iste bitove. */
+ * Cephes), da bi skalarna i vektorska verzija davale iste bitove. Funkcija
+ * fmaf(a, b, c) racuna a * b + c jednom instrukcijom (FMA). */
 #ifndef SLUCAJNI_H
 #define SLUCAJNI_H
 
@@ -67,26 +68,30 @@ static inline float brzi_log(float x)
     float m;
     memcpy(&m, &bitovi, sizeof m);
 
-    if (m < 0.707106781186547524f) {
-        e = e - 1.0f;
-        m = m + m;
-    }
-    m = m - 1.0f;
+    /* Bez grananja: ishod je nepredvidiv, pa bi procesor cesto pogresno pogadjao. */
+    int32_t manje = -(int32_t)(m < 0.707106781186547524f); /* sve jedinice ili 0 */
+    float dodatak;
+    bitovi &= (uint32_t)manje;
+    memcpy(&dodatak, &bitovi, sizeof dodatak); /* m ili 0 */
+    e = e + (float)manje;
+    m = m + dodatak - 1.0f;
 
+    /* Estrinova sema: parovi sabiraka ne zavise jedan od drugog, pa ih procesor
+     * racuna istovremeno (ILP). Hornerova sema bi bila jedan lanac od 8 koraka. */
     float z = m * m;
-    float y = 7.0376836292e-2f;
-    y = y * m + -1.1514610310e-1f;
-    y = y * m + 1.1676998740e-1f;
-    y = y * m + -1.2420140846e-1f;
-    y = y * m + 1.4249322787e-1f;
-    y = y * m + -1.6668057665e-1f;
-    y = y * m + 2.0000714765e-1f;
-    y = y * m + -2.4999993993e-1f;
-    y = y * m + 3.3333331174e-1f;
+    float z2 = z * z;
+    float p01 = fmaf(m, -2.4999993993e-1f, 3.3333331174e-1f);
+    float p23 = fmaf(m, -1.6668057665e-1f, 2.0000714765e-1f);
+    float p45 = fmaf(m, -1.2420140846e-1f, 1.4249322787e-1f);
+    float p67 = fmaf(m, -1.1514610310e-1f, 1.1676998740e-1f);
+    float p03 = fmaf(p23, z, p01);
+    float p47 = fmaf(p67, z, p45);
+    float p48 = fmaf(z2, 7.0376836292e-2f, p47);
+    float y = fmaf(p48, z2, p03);
     y = y * m * z;
-    y = y + e * -2.12194440e-4f;
-    y = y - z * 0.5f;
-    return (m + y) + e * 0.693359375f;
+    y = fmaf(e, -2.12194440e-4f, y);
+    y = fmaf(z, -0.5f, y);
+    return fmaf(e, 0.693359375f, m + y);
 }
 
 /* Sinus i kosinus ugla 2*pi*u, za u iz (0, 1). */
@@ -98,19 +103,25 @@ static inline void brzi_sincos(float u, float *sinus, float *kosinus)
     float z = r * r;
 
     float s = -1.9515295891e-4f;
-    s = s * z + 8.3321608736e-3f;
-    s = s * z + -1.6666654611e-1f;
-    s = s * z * r + r;
+    s = fmaf(s, z, 8.3321608736e-3f);
+    s = fmaf(s, z, -1.6666654611e-1f);
+    s = fmaf(s * z, r, r);
 
     float c = 2.443315711809948e-5f;
-    c = c * z + -1.388731625493765e-3f;
-    c = c * z + 4.166664568298827e-2f;
-    c = c * z * z - z * 0.5f + 1.0f;
+    c = fmaf(c, z, -1.388731625493765e-3f);
+    c = fmaf(c, z, 4.166664568298827e-2f);
+    c = fmaf(c * z, z, fmaf(z, -0.5f, 1.0f));
 
-    float a = (k & 1) ? c : s;
-    float b = (k & 1) ? s : c;
-    *sinus = (k & 2) ? -a : a;
-    *kosinus = ((k + 1) & 2) ? -b : b;
+    /* Bit 0 od k menja mesta sinusu i kosinusu, a bit 1 odredjuje znak. Radi se
+     * nad bitovima, bez grananja, jer je k slucajno. */
+    uint32_t sb, cb;
+    memcpy(&sb, &s, sizeof sb);
+    memcpy(&cb, &c, sizeof cb);
+    uint32_t razlika = (sb ^ cb) & -((uint32_t)k & 1u);
+    sb ^= razlika ^ (((uint32_t)k & 2u) << 30);
+    cb ^= razlika ^ ((((uint32_t)k + 1u) & 2u) << 30);
+    memcpy(sinus, &sb, sizeof sb);
+    memcpy(kosinus, &cb, sizeof cb);
 }
 
 #endif

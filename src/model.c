@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "slucajni.h"
 
@@ -102,26 +101,4 @@ greska:
     fclose(f);
     free(niz);
     return -1;
-}
-
-void ispisi(const Dogadjaj *d, const long pogoci[], long putanja)
-{
-    static const char *naziv_tipa[] = {"iznad", "dodir gore", "dodir dole"};
-
-    printf("\n%s (cena %.2f, %d koraka)\n", d->naziv, d->cena, d->koraka);
-    printf("  %-10s %12s %10s %8s %10s %10s\n", "tip", "prag", "model", "+/-", "trziste",
-           "pogoci");
-    for (int j = 0; j < d->n; j++) {
-        double v = (double)pogoci[j] / (double)putanja;
-        double greska = 1.96 * sqrt(v * (1.0 - v) / (double)putanja);
-        printf("  %-10s %12.2f %9.2f%% %7.2f%% %9.2f%% %10ld\n", naziv_tipa[d->tip[j]],
-               d->prag[j], 100 * v, 100 * greska, 100 * d->trziste[j], pogoci[j]);
-    }
-}
-
-double sada(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
 }
