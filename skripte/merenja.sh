@@ -12,6 +12,11 @@ IZLAZ=rezultati/merenja.csv
 declare -A PUTANJA=([skalarno]=1024 [simd]=8192 [ilp]=8192)
 SLABO=2048 # putanja po niti kod slabog skaliranja
 
+# Broj niti i procesa: 1, 2, 4... do broja logickih jezgara racunara.
+LOGICKIH=${LOGICKIH:-$(nproc)}
+BROJEVI=()
+for ((n = 1; n <= LOGICKIH; n *= 2)); do BROJEVI+=("$n"); done
+
 mkdir -p rezultati
 echo "ponavljanje;grupa;jezgro;procesa;niti;raspored;putanja;vreme;brzina" > "$IZLAZ"
 
@@ -35,17 +40,20 @@ for r in $(seq "$PONAVLJANJA"); do
         zapisi jezgro $j 1 1 - "${PUTANJA[$j]}" izgradnja/sekvencijalno
     done
     for j in skalarno simd; do
-        for n in 1 2 4 8; do
+        for n in "${BROJEVI[@]}"; do
             zapisi openmp $j 1 $n dynamic "${PUTANJA[$j]}" $(niti $n) izgradnja/openmp
             zapisi mpi $j $n 1 - "${PUTANJA[$j]}" $(procesi $n) izgradnja/mpi
         done
     done
-    for n in 4 8; do
+    for n in "${BROJEVI[@]}"; do
+        [ "$n" -ge 4 ] || continue
         zapisi raspored simd 1 $n static "${PUTANJA[simd]}" $(niti $n) OMP_SCHEDULE=static izgradnja/openmp
     done
-    zapisi hibrid simd 2 2 dynamic "${PUTANJA[simd]}" env OMP_NUM_THREADS=2 mpirun -np 2 --bind-to none izgradnja/mpi
-    zapisi hibrid simd 2 4 dynamic "${PUTANJA[simd]}" env OMP_NUM_THREADS=4 mpirun -np 2 --bind-to none izgradnja/mpi
-    for n in 1 2 4 8; do
+    for n in "${BROJEVI[@]}"; do
+        [ "$n" -ge 4 ] || continue
+        zapisi hibrid simd 2 $((n / 2)) dynamic "${PUTANJA[simd]}" env OMP_NUM_THREADS=$((n / 2)) mpirun -np 2 --bind-to none izgradnja/mpi
+    done
+    for n in "${BROJEVI[@]}"; do
         zapisi slabo simd 1 $n dynamic $((SLABO * n)) $(niti $n) izgradnja/openmp
     done
 done
